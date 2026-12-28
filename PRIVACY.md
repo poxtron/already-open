@@ -7,6 +7,6 @@ Already Open does not collect, store, sell or send any personal data.
 - **What it sends:** nothing. It makes no network requests and has no analytics.
 - **What it cannot see:** page contents, passwords, cookies or form data.
 
-Questions: open an issue at https://github.com/sigami/already-open/issues
+Questions: open an issue at https://github.com/poxtron/already-open/issues
 
 Last updated: December 28, 2026

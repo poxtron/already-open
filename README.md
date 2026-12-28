@@ -1,12 +1,20 @@
 # Already Open
 
-A small Chrome extension. When you click a link in another app (Slack, a terminal, your mail client) and that page is already open in Chrome, it switches to that tab instead of opening a duplicate.
+[![CI](https://github.com/poxtron/already-open/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/poxtron/already-open/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/poxtron/already-open)](https://github.com/poxtron/already-open/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/poxtron/already-open)](LICENSE)
 
-![Settings](docs/settings.png)
+**Stop collecting duplicate tabs.** When you click a link in Slack, a terminal or any other app, and that page is already open in Chrome, this extension takes you to the open tab instead of opening another one.
+
+| You click a link in another app | Chrome alone | With Already Open |
+|---|---|---|
+| The page is already open | Opens a second copy | Switches to the open tab |
+| The page is open, but the link points to a section or comment | Opens a second copy | Switches to the open tab and jumps there |
+| The page is not open | Opens a new tab | Opens a new tab |
 
 ## Install
 
-1. Download this repository (**Code → Download ZIP**) and unzip it, or clone it.
+1. Download the `already-open-….zip` file from the [latest release](https://github.com/poxtron/already-open/releases/latest) and unzip it into a folder you will keep.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the folder.
 
@@ -21,7 +29,16 @@ Chrome installs extensions per profile, so repeat this in each profile you use.
 - The open tab is not reloaded.
 - It cannot see tabs in other Chrome profiles.
 
-In the settings you can also list sites that should always open in a new tab.
+## Settings
+
+It works without any setup. To change something, open `chrome://extensions`, then **Details → Extension options** on Already Open. There are two settings:
+
+- **Ignore the #… part of links:** on by default. Turn it off to treat `page#one` and `page#two` as different pages.
+- **Sites to leave alone:** links to these sites always open in a new tab.
+
+<img src="docs/settings.png" width="480" alt="The settings page, with a checkbox for ignoring the # part of links and a text box listing mail.google.com and calendar.google.com as sites to leave alone">
+
+*The settings page, with two example sites filled in.*
 
 ## Platforms
 
@@ -37,14 +54,16 @@ Tested on Linux with Chrome 159. macOS and Windows are expected to work but have
 
 No network requests, no analytics. See the [privacy policy](PRIVACY.md).
 
-## Test
+## Development
 
-Runs the extension in a real Chrome with a throwaway profile. Needs Node 20.11 or newer.
+The test runs the extension in a real Chrome with a throwaway profile. Needs Node 20.11 or newer.
 
 ```bash
 xvfb-run -a node test/e2e.mjs   # Linux, without showing windows
 node test/e2e.mjs               # with visible windows; set CHROME to your Chrome path if needed
 ```
+
+Every pull request is tested on Linux, macOS and Windows. To publish a release, raise `version` in `manifest.json` in your pull request. When it is merged into `main` and the tests pass, the release is created with the zip attached.
 
 ## License
 
