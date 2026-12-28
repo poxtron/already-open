@@ -73,7 +73,7 @@ npm test               # everything, with visible windows
 
 Set `CHROME` to the path of your Chrome if it is not found.
 
-Every pull request is tested on Linux, macOS and Windows. To publish a release, raise `version` in `manifest.json` in your pull request. When it is merged into `main` and the tests pass, the release is created with the zip attached.
+Every pull request is tested on Linux, macOS and Windows. To publish a release, raise `version` in `manifest.json` in your pull request. When it is merged into `main`, the release is created with the zip attached.
 
 ## License
 

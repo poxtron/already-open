@@ -11,6 +11,7 @@ permissions:
 jobs:
   test:
     name: Test (${{ matrix.os }})
+    if: github.event_name == 'pull_request'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
@@ -30,9 +31,10 @@ jobs:
         run: npm test
 
   # Merging a new version number in manifest.json publishes a release.
+  # Tests are not repeated here: main only accepts pull requests that are up to
+  # date and passed them.
   release:
     name: Release
-    needs: test
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
