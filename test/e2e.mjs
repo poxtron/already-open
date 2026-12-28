@@ -7,7 +7,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const CHROME = process.env.CHROME || "google-chrome";
+const CHROME = process.env.CHROME || {
+  darwin: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  win32: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+}[process.platform] || "google-chrome";
 const ROOT = resolve(import.meta.dirname, "..");
 const profile = mkdtempSync(join(tmpdir(), "already-open-"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -22,6 +25,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 
 const flags = [`--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check"];
 if (process.platform === "linux") flags.push("--ozone-platform=x11", "--password-store=basic");
+if (process.platform === "darwin") flags.push("--use-mock-keychain");
 const env = { ...process.env };
 delete env.WAYLAND_DISPLAY;
 

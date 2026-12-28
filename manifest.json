@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Already Open",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Links you open from other apps switch to the tab that already has that page, instead of opening a duplicate.",
+  "homepage_url": "https://github.com/sigami/already-open",
   "minimum_chrome_version": "106",
   "permissions": ["tabs", "webNavigation", "storage"],
   "background": { "service_worker": "background.js" },
