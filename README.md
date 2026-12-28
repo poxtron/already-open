@@ -42,7 +42,7 @@ It works without any setup. To change something, open `chrome://extensions`, the
 
 ## Platforms
 
-Tested on Linux with Chrome 159. macOS and Windows are expected to work but have not been tested: Chromium opens outside links through [the same code](https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/ui/startup/startup_browser_creator_impl.cc) on all three and reports them to extensions as [`start_page`](https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/extensions/api/web_navigation/web_navigation_api_helpers.cc). Reports are welcome.
+Works on Linux, macOS and Windows. Every change is tested in Chrome on all three, by starting Chrome again with a link while it is already running.
 
 ## Permissions
 
