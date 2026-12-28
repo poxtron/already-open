@@ -1,30 +1,24 @@
-const DEFAULTS = { ignoreHash: true, skipSites: [] };
-const ignoreHash = document.getElementById("ignoreHash");
-const skipSites = document.getElementById("skipSites");
+import { DEFAULTS, toHost, toParam } from "./url.js";
+
+const boxes = ["insideLinks", "ignoreHash", "ignoreSearch"].map((id) => document.getElementById(id));
+// Text boxes with one entry per line, and what cleans up each line.
+const lists = [["ignoreParams", toParam], ["skipSites", toHost]]
+  .map(([id, clean]) => ({ box: document.getElementById(id), clean }));
 const status = document.getElementById("status");
 
-// Accepts "example.com", "*.example.com" or a full address.
-function toHost(line) {
-  const text = line.trim().replace(/^\*\./, "");
-  if (!text) return null;
-  try {
-    return new URL(text.includes("://") ? text : "https://" + text).hostname;
-  } catch {
-    return null;
-  }
-}
-
 async function save() {
-  const sites = [...new Set(skipSites.value.split("\n").map(toHost).filter(Boolean))];
-  await chrome.storage.local.set({ ignoreHash: ignoreHash.checked, skipSites: sites });
+  const entries = ({ box, clean }) => [...new Set(box.value.split("\n").map(clean).filter(Boolean))];
+  await chrome.storage.local.set({
+    ...Object.fromEntries(boxes.map((box) => [box.id, box.checked])),
+    ...Object.fromEntries(lists.map((list) => [list.box.id, entries(list)])),
+  });
   status.textContent = "Saved";
   setTimeout(() => { status.textContent = ""; }, 1500);
 }
 
 chrome.storage.local.get(DEFAULTS).then((settings) => {
-  ignoreHash.checked = settings.ignoreHash;
-  skipSites.value = settings.skipSites.join("\n");
+  for (const box of boxes) box.checked = settings[box.id];
+  for (const { box } of lists) box.value = settings[box.id].join("\n");
 });
 
-ignoreHash.addEventListener("change", save);
-skipSites.addEventListener("change", save);
+for (const field of [...boxes, ...lists.map((list) => list.box)]) field.addEventListener("change", save);
