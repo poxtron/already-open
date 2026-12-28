@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Already Open settings</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 20px; min-width: 380px; }
+  label { font-weight: 600; }
+  p { margin: 4px 0 20px; opacity: .75; }
+  textarea { box-sizing: border-box; width: 100%; height: 96px; margin-top: 6px; font: 13px/1.5 monospace; }
+  #status { min-height: 1.5em; margin: 0; }
+</style>
+</head>
+<body>
+  <label><input type="checkbox" id="ignoreHash"> Ignore the #… part of links</label>
+  <p>Switches to the open page even if the link points to another spot on it, then jumps to that spot.</p>
+
+  <label for="skipSites">Sites to leave alone</label>
+  <textarea id="skipSites" spellcheck="false" placeholder="mail.google.com"></textarea>
+  <p>One per line. Subdomains are included. Links to these sites always open in a new tab.</p>
+
+  <p id="status" role="status"></p>
+  <script src="options.js"></script>
+</body>
+</html>
