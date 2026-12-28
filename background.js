@@ -1,57 +1,47 @@
-const DEFAULTS = { ignoreHash: true, skipSites: [] };
+import { DEFAULTS, findMatch, isSkipped, isWeb, jumpTo } from "./url.js";
 
-// Follow a new tab through redirects for this long.
+// Follow a new tab through redirects for this long after its first page.
 const WATCH_MS = 10000;
 // Ignore tabs created while Chrome is opening its startup pages.
 const STARTUP_MS = 5000;
 
-// Chrome reports a URL handed over by another app as "start_page" on Linux,
-// macOS and Windows. "auto_toplevel" is the newer internal name for the same.
-const EXTERNAL = ["start_page", "auto_toplevel"];
-
 let ignoreUntil = 0;
-const created = new Set(); // new tabs waiting for their first page
-const watched = new Map(); // tab id -> time to stop watching
+const fresh = new Map(); // new tab id -> time to stop watching, 0 before its first page
+const closing = new Set(); // duplicates being closed, never a place to switch to
 
-const isWeb = (url) => /^https?:/.test(url || "");
-const noHash = (url) => (url || "").split("#")[0];
-// "#/page" and "#!page" are real pages in some web apps, not positions.
-const isRoute = (url) => /#[/!]/.test(url || "");
-
-function isSkipped(url, sites) {
-  const host = new URL(url).hostname;
-  return sites.some((site) => host === site || host.endsWith("." + site));
-}
-
-function findMatch(tabs, url, ignoreHash) {
-  const exact = tabs.find((t) => t.url === url);
-  if (exact || !ignoreHash || isRoute(url)) return exact;
-  return tabs.find((t) => !isRoute(t.url) && noHash(t.url) === noHash(url));
-}
+// Kept in memory so a new tab never waits for storage.
+let settings = chrome.storage.local.get(DEFAULTS);
+chrome.storage.onChanged.addListener(() => {
+  settings = chrome.storage.local.get(DEFAULTS);
+});
 
 async function check(tabId, url) {
-  if (!watched.has(tabId) || !isWeb(url)) return;
-  if (Date.now() > watched.get(tabId)) {
-    watched.delete(tabId);
-    return;
-  }
+  const [current, tabs] = await Promise.all([settings, chrome.tabs.query({})]);
+  const tab = tabs.find((t) => t.id === tabId);
+  if (!tab || !fresh.has(tabId) || isSkipped(url, current.skipSites)) return;
 
-  const { ignoreHash, skipSites } = await chrome.storage.local.get(DEFAULTS);
-  if (isSkipped(url, skipSites)) return;
-
-  const tab = await chrome.tabs.get(tabId);
-  const others = (await chrome.tabs.query({})).filter(
-    (t) => t.id !== tabId && t.incognito === tab.incognito
+  const others = tabs.filter(
+    (t) => t.id !== tabId && t.incognito === tab.incognito && !closing.has(t.id)
   );
-  const match = findMatch(others, url, ignoreHash);
-  if (!match || !watched.delete(tabId)) return;
+  const match = findMatch(others, url, current);
+  if (!match) return;
 
-  const props = { active: true };
-  // Same page, different position: send the open tab to the new position.
-  if (match.url !== url && url.includes("#")) props.url = url;
-  await chrome.tabs.update(match.id, props);
-  await chrome.windows.update(match.windowId, { focused: true });
-  await chrome.tabs.remove(tabId);
+  // Claimed before anything else runs, so two copies opened at the same time
+  // cannot close each other.
+  fresh.delete(tabId);
+  closing.add(tabId);
+  try {
+    // Sign-in and similar pop-ups are left alone.
+    if ((await chrome.windows.get(tab.windowId)).type === "popup") return;
+    const jump = jumpTo(match.url || match.pendingUrl, url);
+    await chrome.tabs.update(match.id, { active: true, ...(jump && { url: jump }) });
+    await Promise.all([
+      chrome.tabs.remove(tabId),
+      chrome.windows.update(match.windowId, { focused: true }),
+    ]);
+  } finally {
+    closing.delete(tabId);
+  }
 }
 
 // A tab can be closed while it is being checked; there is nothing to do then.
@@ -61,26 +51,43 @@ chrome.runtime.onStartup.addListener(() => {
   ignoreUntil = Date.now() + STARTUP_MS;
 });
 
-chrome.tabs.onCreated.addListener((tab) => {
-  const url = tab.pendingUrl || tab.url;
+chrome.tabs.onCreated.addListener(async (tab) => {
   if (Date.now() < ignoreUntil) return;
-  if (url && !isWeb(url)) return; // new tab page, settings, etc.
-  created.add(tab.id);
+  // "Duplicate tab" and reopened tabs start with their address already set.
+  if (tab.url) return;
+  // New tab page, settings, etc.
+  if (tab.pendingUrl && !isWeb(tab.pendingUrl)) return;
+  fresh.set(tab.id, 0);
+  // Links from other apps come with their address, before anything loads.
+  if (tab.pendingUrl && (await settings).insideLinks) safeCheck(tab.id, tab.pendingUrl);
 });
 
-// The first page of a new tab tells us where the link came from.
-chrome.webNavigation.onCommitted.addListener((nav) => {
-  if (nav.frameId !== 0 || !created.delete(nav.tabId)) return;
-  if (!EXTERNAL.includes(nav.transitionType)) return;
-  watched.set(nav.tabId, Date.now() + WATCH_MS);
-  safeCheck(nav.tabId, nav.url);
+// Links clicked in Chrome get their address here, still before loading.
+chrome.webNavigation.onBeforeNavigate.addListener(async (nav) => {
+  if (nav.frameId !== 0 || fresh.get(nav.tabId) !== 0 || !isWeb(nav.url)) return;
+  if ((await settings).insideLinks) safeCheck(nav.tabId, nav.url);
 });
 
-chrome.tabs.onUpdated.addListener((tabId, change) => {
-  if (change.url) safeCheck(tabId, change.url);
+chrome.webNavigation.onCommitted.addListener(async (nav) => {
+  if (nav.frameId !== 0 || !fresh.has(nav.tabId) || !isWeb(nav.url)) return;
+  if (fresh.get(nav.tabId) === 0) {
+    fresh.set(nav.tabId, Date.now() + WATCH_MS);
+    // "start_page" is how Chrome reports a link handed over by another app.
+    if (nav.transitionType !== "start_page" && !(await settings).insideLinks) {
+      fresh.delete(nav.tabId);
+      return;
+    }
+  } else if (!nav.transitionQualifiers.includes("client_redirect")) {
+    // You went somewhere else in the new tab: it is yours now.
+    fresh.delete(nav.tabId);
+    return;
+  }
+  if (Date.now() < fresh.get(nav.tabId)) safeCheck(nav.tabId, nav.url);
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => {
-  created.delete(tabId);
-  watched.delete(tabId);
+// Some sites tidy up the address after loading.
+chrome.webNavigation.onHistoryStateUpdated.addListener((nav) => {
+  if (nav.frameId === 0 && Date.now() < (fresh.get(nav.tabId) || 0)) safeCheck(nav.tabId, nav.url);
 });
+
+chrome.tabs.onRemoved.addListener((tabId) => fresh.delete(tabId));
