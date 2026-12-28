@@ -86,11 +86,17 @@ export async function launch() {
 
   return {
     cdp,
+    host: new URL(base).host,
     // Runs code in the extension, where all chrome.* calls are available.
     async inExtension(expression) {
       const find = async () =>
         (await targets()).find((t) => t.type === "service_worker" && t.url.includes(id));
       return run(await find(), expression);
+    },
+    // Starts the extension from scratch. Its settings are kept.
+    async reloadExtension() {
+      await cdp("Extensions.loadUnpacked", { path: ROOT });
+      await sleep(1000);
     },
     async openOptions() {
       const target = await cdp("Target.createTarget", { url: optionsUrl });

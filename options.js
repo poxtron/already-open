@@ -1,8 +1,8 @@
-import { DEFAULTS, toHost, toParam } from "./url.js";
+import { DEFAULTS, toHost, toParam, toRule } from "./url.js";
 
 const boxes = ["insideLinks", "ignoreHash", "ignoreSearch"].map((id) => document.getElementById(id));
 // Text boxes with one entry per line, and what cleans up each line.
-const lists = [["ignoreParams", toParam], ["skipSites", toHost]]
+const lists = [["ignoreParams", toParam], ["skipSites", toHost], ["pageRules", toRule]]
   .map(([id, clean]) => ({ box: document.getElementById(id), clean }));
 const status = document.getElementById("status");
 
