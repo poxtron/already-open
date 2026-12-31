@@ -13,10 +13,35 @@ const closing = new Set(); // duplicates being closed, never a place to switch t
 let settings = chrome.storage.local.get(DEFAULTS);
 chrome.storage.onChanged.addListener(() => {
   settings = chrome.storage.local.get(DEFAULTS);
+  showState();
+});
+
+async function showState() {
+  const { enabled } = await settings;
+  chrome.action.setBadgeText({ text: enabled ? "" : "OFF" });
+  chrome.action.setTitle({
+    title: enabled ? "Already Open is on. Click to turn it off." : "Already Open is off. Click to turn it on.",
+  });
+}
+
+chrome.action.setBadgeBackgroundColor({ color: "#666" });
+// Chrome forgets the badge when it restarts.
+showState();
+
+chrome.action.onClicked.addListener(async () => {
+  // Changed in memory first, so a quick second click sees the first one.
+  settings = settings.then((s) => ({ ...s, enabled: !s.enabled }));
+  const { enabled } = await settings;
+  chrome.storage.local.set({ enabled });
 });
 
 async function check(tabId, url) {
   const [current, tabs] = await Promise.all([settings, chrome.tabs.query({})]);
+  if (!current.enabled) {
+    // Opened while off: it stays, even if the extension is turned on next.
+    fresh.delete(tabId);
+    return;
+  }
   const tab = tabs.find((t) => t.id === tabId);
   if (!tab || !fresh.has(tabId) || isSkipped(url, current.skipSites)) return;
 

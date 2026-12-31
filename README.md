@@ -25,10 +25,11 @@ Chrome installs extensions per profile, so repeat this in each profile you use.
 - The duplicate is closed as soon as Chrome reveals its address, normally before the page loads.
 - It handles links from other apps, and links in Chrome that open in a new tab. Links that open in the same tab work as usual.
 - **Duplicate tab**, reopened tabs and pop-up windows are left alone.
-- The open tab is not reloaded. If the link points to a section or comment, the tab jumps there.
+- The open tab is not reloaded, except by some [page rules](#page-rules). If the link points to a section or comment, the tab jumps there.
 - Common tracking tags, such as `utm_source` and `fbclid`, are ignored.
 - Links to a Google Docs, Sheets, Slides or Drive file find the open file, even if the addresses differ. Links to a comment in a document open normally, so the comment shows.
 - Redirects are followed for 10 seconds, so a short link to an open page also switches.
+- The toolbar button turns it off and on with one click. While it is off, the button shows **OFF** and all links open as usual.
 - It cannot see tabs in other Chrome profiles.
 
 ## Settings
@@ -42,10 +43,19 @@ It works without any setup. To change something, open `chrome://extensions`, the
 | Ignore the ?… part of links | Off | Treats `page?a=1` and `page?a=2` as the same page. Many sites, such as YouTube, use this part to choose the page |
 | Parameters to ignore | Empty | Ignores only the parameters you list, such as `ref`, or `ref*` for every name starting with `ref` |
 | Sites to leave alone | Empty | Links to these sites always open in a new tab |
+| Page rules | Empty | Treats all addresses that start the same way as one page. See below |
 
-<img src="docs/settings.png" width="480" alt="The settings page, with three checkboxes and two lists: parameters to ignore and sites to leave alone">
+<img src="docs/settings.png" width="480" alt="The settings page, with three checkboxes and three lists: parameters to ignore, sites to leave alone and page rules">
 
 *The settings page, with a few examples filled in.*
+
+### Page rules
+
+A rule is a site and a path, one per line. Each `*` stands for exactly one part of the path. For example, `github.com/*/*/pull/*` treats a pull request and everything under it, such as `/pull/531/files` and `/pull/531/commits`, as one page. Pull request 532, or one in another repository, is still a different page.
+
+When a rule finds an open tab on another path, the tab is shown as it is. If the link points to a section or comment (`#…`), the tab opens the link's address, so you see that section.
+
+A tab with exactly the linked page is preferred over one found by a rule, and **Sites to leave alone** wins over rules. Subdomains and ports need their own rule.
 
 ## Platforms
 

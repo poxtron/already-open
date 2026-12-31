@@ -1,9 +1,11 @@
 export const DEFAULTS = {
+  enabled: true, // set by the toolbar button, not on the settings page
   insideLinks: true,
   ignoreHash: true,
   ignoreSearch: false,
   ignoreParams: [],
   skipSites: [],
+  pageRules: [],
 };
 
 // Always ignored: added to links to track clicks, never to choose the page.
@@ -61,6 +63,24 @@ function sameGoogleFile(link, open) {
   return !tab || tab === b.params.get("tab");
 }
 
+// The start of an address that a rule such as "github.com/*/*/pull/*" covers,
+// or null if the address does not fit the rule.
+function coveredByRule(url, rule) {
+  const { host, pathname } = new URL(url);
+  const [ruleHost, ...pattern] = rule.split("/");
+  const path = pathname.split("/").slice(1, pattern.length + 1);
+  const fits = host === ruleHost &&
+    pattern.every((part, i) => (part === "*" ? path[i] : path[i] === part));
+  return fits ? path.join("/") : null;
+}
+
+function sameByRule(link, open, rules) {
+  return rules.some((rule) => {
+    const covered = coveredByRule(link, rule);
+    return covered !== null && covered === coveredByRule(open, rule);
+  });
+}
+
 // Finds the open tab that already shows this link. Exact matches win.
 export function findMatch(tabs, link, settings) {
   const address = (tab) => tab.url || tab.pendingUrl;
@@ -69,14 +89,19 @@ export function findMatch(tabs, link, settings) {
   return (
     open.find((tab) => address(tab) === link) ||
     open.find((tab) => pageKey(address(tab), settings) === key) ||
-    open.find((tab) => sameGoogleFile(link, address(tab)))
+    open.find((tab) => sameGoogleFile(link, address(tab))) ||
+    open.find((tab) => sameByRule(link, address(tab), settings.pageRules))
   );
 }
 
-// The address that moves an open page to the link's position without
-// reloading it, or undefined if there is nowhere to move to.
+// The address that moves an open page to the link's position, or undefined if
+// there is nowhere to move to. The page only reloads if a rule matched it and
+// the position is on another path.
 export function jumpTo(open, link) {
   let hash = hashOf(link);
+  if (new URL(open).pathname !== new URL(link).pathname && !sameGoogleFile(link, open)) {
+    return hash ? link : undefined;
+  }
   const gid = googleFile(link)?.params.get("gid");
   if (!hash && gid) hash = `#gid=${gid}`;
   return hash && hash !== hashOf(open) ? noHash(open) + hash : undefined;
@@ -94,6 +119,19 @@ export function toHost(line) {
   if (!text) return null;
   try {
     return new URL(text.includes("://") ? text : "https://" + text).hostname;
+  } catch {
+    return null;
+  }
+}
+
+// Accepts "example.com/*/page" or a full address. A rule needs a path.
+export function toRule(line) {
+  const text = line.trim();
+  try {
+    const { protocol, host, pathname } = new URL(text.includes("://") ? text : "https://" + text);
+    const path = pathname.replace(/\/+$/, "");
+    // Some Chrome versions turn a "*" in the host into "%2A".
+    return /^https?:$/.test(protocol) && !/[*%]/.test(host) && path ? host + path : null;
   } catch {
     return null;
   }
